@@ -549,6 +549,7 @@
         const closeLiffBtnEl = document.getElementById('closeLiffBtn');
 
         let isLiffReady = false;
+        let lineUserId = '';
 
         const nameInputEl = document.getElementById('customerName');
         const phoneInputEl = document.getElementById('customerPhone');
@@ -656,8 +657,13 @@
 
                 if (liff.isInClient() && liff.isLoggedIn()) {
                     const profile = await liff.getProfile();
-                    if (profile && profile.displayName && !nameInputEl.value.trim()) {
-                        nameInputEl.value = profile.displayName;
+                    if (profile) {
+                        if (profile.userId) {
+                            lineUserId = profile.userId;
+                        }
+                        if (profile.displayName && !nameInputEl.value.trim()) {
+                            nameInputEl.value = profile.displayName;
+                        }
                     }
                 }
             } catch (err) {
@@ -759,7 +765,8 @@
                 phone,
                 items,
                 totalAmount,
-                note
+                note,
+                userId: lineUserId
             };
 
             // 進入送出中狀態，避免重複點擊
