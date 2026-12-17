@@ -5,6 +5,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>返家的果｜社區水果團購</title>
+    <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
     <style>
         :root {
             --bg-cream: #faf6f0;
@@ -405,6 +406,23 @@
         .reset-btn:active {
             background: var(--green-soft);
         }
+
+        .close-liff-btn {
+            width: 100%;
+            min-height: 50px;
+            margin-top: 10px;
+            border: none;
+            background: var(--green-dark);
+            color: #ffffff;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .close-liff-btn:active {
+            background: var(--green-mid);
+        }
     </style>
 </head>
 
@@ -475,6 +493,7 @@
             </div>
             <div id="summaryList" class="summary-list"></div>
             <button id="resetBtn" type="button" class="reset-btn">再訂一筆</button>
+            <button id="closeLiffBtn" type="button" class="close-liff-btn" style="display: none;">返回聊天室</button>
         </section>
     </main>
 
@@ -482,6 +501,7 @@
         // ==========================================
         // 1. 串接設定與模式切換
         // ==========================================
+        const LIFF_ID = 'https://liff.line.me/2013253055-hcGXv4Hn';
         const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw-BoQpM8ZJL6gsC-k0dnFyoPblLqg1Rl_iFC8QrNObx23nrZ6tql8rjy47Hk3k-j_Fog/exec'; // 之後填入 Google Apps Script 部署網址
         const USE_MOCK = false; // 測試時為 true，正式上線改為 false
 
@@ -526,6 +546,9 @@
         const successTitleEl = document.getElementById('successTitle');
         const summaryListEl = document.getElementById('summaryList');
         const resetBtnEl = document.getElementById('resetBtn');
+        const closeLiffBtnEl = document.getElementById('closeLiffBtn');
+
+        let isLiffReady = false;
 
         const nameInputEl = document.getElementById('customerName');
         const phoneInputEl = document.getElementById('customerPhone');
@@ -618,6 +641,32 @@
         }
 
         /**
+         * 初始化 LINE LIFF（若在一般瀏覽器環境則靜默略過，不影響手動填寫）
+         */
+        async function initLiff() {
+            if (typeof liff === 'undefined') {
+                return;
+            }
+
+            try {
+                // 相容完整 liff.line.me 網址或純 LIFF ID 格式
+                const normalizedLiffId = LIFF_ID.replace(/^https?:\/\/liff\.line\.me\//, '').split(/[/?#]/)[0];
+                await liff.init({ liffId: normalizedLiffId });
+                isLiffReady = true;
+
+                if (liff.isInClient() && liff.isLoggedIn()) {
+                    const profile = await liff.getProfile();
+                    if (profile && profile.displayName && !nameInputEl.value.trim()) {
+                        nameInputEl.value = profile.displayName;
+                    }
+                }
+            } catch (err) {
+                // 非 LINE 環境或測試時若初始化失敗，不阻斷使用者手動操作
+                console.warn('LIFF 初始化略過：', err);
+            }
+        }
+
+        /**
          * 顯示下單成功摘要畫面
          */
         function showSuccessView(payload, isMock) {
@@ -639,6 +688,13 @@
           </div>
         `)
                 .join('');
+
+            // 若於 LINE App 內開啟，顯示「返回聊天室」按鈕
+            if (isLiffReady && typeof liff !== 'undefined' && liff.isInClient()) {
+                closeLiffBtnEl.style.display = 'block';
+            } else {
+                closeLiffBtnEl.style.display = 'none';
+            }
 
             orderSectionEl.style.display = 'none';
             successViewEl.classList.add('show');
@@ -761,8 +817,16 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
-        // 初始渲染
+        // 返回聊天室按鈕（僅於 LINE App 內顯示）
+        closeLiffBtnEl.addEventListener('click', () => {
+            if (typeof liff !== 'undefined' && liff.isInClient()) {
+                liff.closeWindow();
+            }
+        });
+
+        // 初始渲染與 LIFF 初始化
         renderProducts();
+        initLiff();
     </script>
 </body>
 
